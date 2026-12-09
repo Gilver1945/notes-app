@@ -1,0 +1,45 @@
+name: Verificare și deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  verificare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Backend - instalare, audit de securitate, build
+        working-directory: backend
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run build
+
+      - name: Frontend - instalare, audit de securitate, build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run build
+
+  deploy:
+    needs: verificare
+    runs-on: self-hosted
+    steps:
+      - name: Deploy pe server prin SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd ~/notes-app
+            git pull
+            docker compose up -d --build
+            docker image prune -f
